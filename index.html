@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Animated Timer - TimerZiza</title>
+  <link rel="icon" type="image/webp" href="logo.webp">
+  <style>
+    :root{
+      --bg-dark-1:#071024;
+      --bg-dark-2:#07112a;
+      --bg-dark-3:#08131f;
+      --bg-light-1:#f5f7ff;
+      --bg-light-2:#eef4ff;
+      --bg-light-3:#e7f6ff;
+
+      --muted-dark:#9aa4c0;
+      --muted-light:#54607a;
+
+      --accent-start:#7c5cff;
+      --accent-end:#00d4ff;
+
+      --card-dark: rgba(255,255,255,0.03);
+      --card-light: rgba(255,255,255,0.9);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;padding:32px;font-family:Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;color:#e6eef8;background:linear-gradient(180deg,var(--bg-dark-1) 0%, var(--bg-dark-2) 40%, var(--bg-dark-3) 100%);display:flex;align-items:center;justify-content:center;transition:background 0.5s ease,color 0.4s ease;
+    }
+
+    body[data-theme="light"]{
+      background:linear-gradient(180deg,var(--bg-light-1) 0%, var(--bg-light-2) 40%, var(--bg-light-3) 100%);
+      color:var(--muted-light);
+    }
+
+    .card{
+      width:960px;max-width:96%;background:linear-gradient(180deg,var(--card-dark), rgba(255,255,255,0.02));border-radius:18px;padding:28px;display:grid;grid-template-columns:360px 1fr;gap:20px;backdrop-filter: blur(6px);box-shadow: 0 10px 40px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.04);transition:all 0.3s ease;
+    }
+    body[data-theme="light"] .card{box-shadow:0 8px 28px rgba(0,0,0,0.08);border:1px solid rgba(0,0,0,0.06);background:var(--card-light)}
+
+    /* Left: big circular timer */
+    .timer-wrap{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+    .svg-wrap{position:relative;width:var(--radius,280px);height:var(--radius,280px)}
+    svg{display:block;width:100%;height:100%}
+    .center-display{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+
+    /* time text adapts to theme */
+    .time {font-size:48px;font-weight:700;letter-spacing:0.02em;transition:color 0.3s ease}
+    body[data-theme="dark"] .time{color:#e6eef8}
+    body[data-theme="light"] .time{color:#0b1020}
+
+    .sub {font-size:13px;color:var(--muted-dark);margin-top:6px}
+    body[data-theme="light"] .sub{color:var(--muted-light)}
+
+    /* controls */
+    .controls{display:flex;gap:10px;margin-top:10px}
+    .btn{background:linear-gradient(180deg,var(--accent-start), #5a3cff);border:none;color:white;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(124,92,255,0.18);}
+    .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:inherit;box-shadow:none}
+    .btn.ghost{background:transparent;border:1px dashed rgba(255,255,255,0.04);color:inherit}
+
+    /* right column */
+    .panel{padding:8px 6px}
+    h1{margin:0;font-size:20px}
+    p.lead{color:var(--muted-dark);margin-top:6px}
+    body[data-theme="light"] p.lead{color:var(--muted-light)}
+
+    .inputs{display:flex;gap:8px;margin-top:14px}
+    .num{display:flex;flex-direction:column}
+    input[type=number]{width:90px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:16px}
+    body[data-theme="light"] input[type=number]{border:1px solid rgba(0,0,0,0.08);background:transparent}
+    label{font-size:12px;color:var(--muted-dark);margin-bottom:6px}
+    body[data-theme="light"] label{color:var(--muted-light)}
+
+    .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .chip{padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--muted-dark);cursor:pointer;font-weight:600}
+    .chip.active{background:linear-gradient(90deg,var(--accent-start),var(--accent-end));color:#071024;border:none}
+    body[data-theme="light"] .chip{color:var(--muted-light);border:1px solid rgba(0,0,0,0.06)}
+
+    .progress-info{margin-top:18px;color:var(--muted-dark);font-size:13px}
+    body[data-theme="light"] .progress-info{color:var(--muted-light)}
+
+    .finished-pulse{animation:finishPulse 1.2s infinite}
+    @keyframes finishPulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.04);opacity:0.9}100%{transform:scale(1);opacity:1}}
+
+    @media (max-width:840px){.card{grid-template-columns:1fr;gap:12px}.svg-wrap{--radius:220px;width:220px;height:220px}}
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="card" role="application" aria-label="Animated countdown timer">
+    <div class="timer-wrap">
+      <div class="svg-wrap" id="svgWrap">
+        <svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg" id="timerSvg">
+          <defs>
+            <linearGradient id="g1" x1="0" x2="1">
+              <stop offset="0%" stop-color="#7c5cff"/>
+              <stop offset="100%" stop-color="#00d4ff"/>
+            </linearGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- background ring -->
+          <circle cx="160" cy="160" r="110" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="18" />
+
+          <!-- dynamic stroke (progress) -->
+          <circle id="progressCircle" cx="160" cy="160" r="110" fill="none" stroke="url(#g1)" stroke-width="18" stroke-linecap="round" transform="rotate(-90 160 160)" stroke-dasharray="690" stroke-dashoffset="690" style="filter:url(#glow)" />
+
+          <!-- inner decorative ring -->
+          <circle cx="160" cy="160" r="80" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.02)" stroke-width="1" />
+        </svg>
+
+        <div class="center-display" aria-live="polite">
+          <div class="time" id="displayTime">0:01:30</div>
+          <div class="sub" id="statusText">Ready</div>
+        </div>
+      </div>
+
+      <div class="controls" role="group" aria-label="Timer controls">
+        <button class="btn" id="startBtn" title="Start/Pause">Start</button>
+        <button class="btn secondary" id="resetBtn" title="Reset">Reset</button>
+        <button class="btn ghost" id="themeBtn" title="Toggle theme">Theme</button>
+      </div>
+
+    </div>
+
+    <div class="panel">
+      <h1>TimerZiza</h1>
+      <img src="logo.webp" height="300">
+      <h2>Animated Timer</h2>
+      <p class="lead">A visually animated countdown timer with smooth SVG progress, presets, and keyboard shortcuts. Click a preset or enter hours/minutes/seconds, then Start.</p>
+
+      <div class="inputs" aria-label="Time inputs">
+        <div class="num">
+          <label for="hours">Hours</label>
+          <input id="hours" type="number" min="0" max="99" value="0">
+        </div>
+        <div class="num">
+          <label for="minutes">Minutes</label>
+          <input id="minutes" type="number" min="0" max="59" value="1">
+        </div>
+        <div class="num">
+          <label for="seconds">Seconds</label>
+          <input id="seconds" type="number" min="0" max="59" value="30">
+        </div>
+        <div style="display:flex;flex-direction:column;justify-content:flex-end">
+          <button class="btn secondary" id="applyBtn">Apply</button>
+        </div>
+      </div>
+
+      <div class="presets" role="list" aria-label="Presets">
+        <button class="chip" data-h="0" data-m="0" data-s="30">0:00:30</button>
+        <button class="chip active" data-h="0" data-m="1" data-s="30">0:01:30</button>
+        <button class="chip" data-h="0" data-m="3" data-s="0">0:03:00</button>
+        <button class="chip" data-h="0" data-m="5" data-s="0">0:05:00</button>
+        <button class="chip" data-h="0" data-m="10" data-s="0">0:10:00</button>
+        <button class="chip" data-h="1" data-m="0" data-s="0">1:00:00</button>
+      </div>
+
+      <div class="progress-info">
+        <div id="percent">Progress: 0%</div>
+        <div id="remaining">Remaining: 0:01:30</div>
+      </div>
+
+      <p style="color:var(--muted-dark);margin-top:18px;font-size:13px">Shortcuts: <strong>Space</strong> Start/Pause — <strong>R</strong> Reset — <strong>A</strong> Apply inputs</p>
+    </div>
+  </div>
+
+  <script>
+    /* Animated Timer — vanilla JS (hours supported)
+       Theme toggle now uses a data-theme attribute so colors (including the large time text) adapt correctly.
+    */
+
+    (function(){
+      // elements
+      const startBtn = document.getElementById('startBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const applyBtn = document.getElementById('applyBtn');
+      const themeBtn = document.getElementById('themeBtn');
+      const hoursInput = document.getElementById('hours');
+      const minutesInput = document.getElementById('minutes');
+      const secondsInput = document.getElementById('seconds');
+      const displayTime = document.getElementById('displayTime');
+      const statusText = document.getElementById('statusText');
+      const progressCircle = document.getElementById('progressCircle');
+      const percentEl = document.getElementById('percent');
+      const remainingEl = document.getElementById('remaining');
+      const chips = Array.from(document.querySelectorAll('.chip'));
+      const svgWrap = document.getElementById('svgWrap');
+
+      const R = 110; // radius in svg
+      const circumference = 2 * Math.PI * R; // matches CSS stroke-dasharray
+      progressCircle.style.strokeDasharray = circumference.toFixed(2);
+      progressCircle.style.strokeDashoffset = circumference.toFixed(2);
+
+      // state
+      let totalSeconds = Math.max(1, parseInt(hoursInput.value||0)*3600 + parseInt(minutesInput.value||0)*60 + parseInt(secondsInput.value||0));
+      let remaining = totalSeconds;
+      let running = false;
+      let lastTick = null;
+      let rafId = null;
+      let finished = false;
+
+      // helper
+      function formatTime(s){
+        s = Math.max(0, Math.floor(s));
+        const h = Math.floor(s/3600);
+        const m = Math.floor((s%3600)/60);
+        const sec = s%60;
+        return h + ':' + String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+      }
+
+      function updateDisplay(){
+        displayTime.textContent = formatTime(remaining);
+        remainingEl.textContent = 'Remaining: ' + formatTime(remaining);
+        const progress = 1 - (remaining / totalSeconds);
+        const offset = Math.max(0, circumference * (1-progress));
+        progressCircle.style.strokeDashoffset = offset.toFixed(2);
+        percentEl.textContent = 'Progress: ' + Math.round(progress*100) + '%';
+      }
+
+      function start(){
+        if (finished){ // if finished and Start pressed, reset to total
+          remaining = totalSeconds;
+          finished = false;
+          svgWrap.classList.remove('finished-pulse');
+        }
+        if (running) return;
+        running = true;
+        startBtn.textContent = 'Pause';
+        statusText.textContent = 'Running';
+        lastTick = performance.now();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function pause(){
+        running = false;
+        startBtn.textContent = 'Start';
+        statusText.textContent = 'Paused';
+        if (rafId) cancelAnimationFrame(rafId);
+      }
+
+      function reset(){
+        pause();
+        remaining = totalSeconds;
+        finished = false;
+        svgWrap.classList.remove('finished-pulse');
+        statusText.textContent = 'Ready';
+        updateDisplay();
+      }
+
+      function finish(){
+        finished = true;
+        running = false;
+        statusText.textContent = 'Finished';
+        startBtn.textContent = 'Start';
+        svgWrap.classList.add('finished-pulse');
+        // quick ring flash
+        progressCircle.style.transition = 'none';
+        progressCircle.style.stroke = 'white';
+        setTimeout(()=>{ progressCircle.style.transition = 'stroke 600ms ease'; progressCircle.style.stroke = 'url(#g1)'; }, 80);
+        // small browser notification if allowed
+        if (Notification && Notification.permission === 'granted'){
+          new Notification('Timer finished', {body: 'Your countdown has finished.'});
+        }
+      }
+
+      function loop(now){
+        if (!running){ rafId = null; return; }
+        const elapsed = (now - lastTick)/1000.0;
+        if (elapsed >= 1/30){ // step at up to 30fps
+          remaining -= elapsed;
+          lastTick = now;
+          if (remaining <= 0){
+            remaining = 0; updateDisplay(); finish(); return;
+          }
+          updateDisplay();
+        }
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // wire events
+      startBtn.addEventListener('click', ()=>{
+        if (running) pause(); else start();
+      });
+
+      resetBtn.addEventListener('click', reset);
+
+      applyBtn.addEventListener('click', ()=>{
+        // clamp inputs
+        const h = Math.max(0, Math.floor(Number(hoursInput.value) || 0));
+        const m = Math.max(0, Math.floor(Number(minutesInput.value) || 0));
+        let s = Math.max(0, Math.floor(Number(secondsInput.value) || 0));
+        if (m > 59) { minutesInput.value = 59; }
+        if (s > 59) { s = 59; secondsInput.value = 59; }
+        totalSeconds = Math.max(1, h*3600 + m*60 + s);
+        remaining = totalSeconds;
+        finished = false;
+        svgWrap.classList.remove('finished-pulse');
+        statusText.textContent = 'Ready';
+        updateDisplay();
+        // clear preset active
+        chips.forEach(c=>c.classList.remove('active'));
+      });
+
+      chips.forEach(chip => {
+        chip.addEventListener('click', ()=>{
+          const h = parseInt(chip.dataset.h||0);
+          const m = parseInt(chip.dataset.m||0);
+          const s = parseInt(chip.dataset.s||0);
+          hoursInput.value = h; minutesInput.value = m; secondsInput.value = s;
+          totalSeconds = Math.max(1, h*3600 + m*60 + s);
+          remaining = totalSeconds; finished = false;
+          svgWrap.classList.remove('finished-pulse');
+          updateDisplay();
+          chips.forEach(c=>c.classList.remove('active'));
+          chip.classList.add('active');
+        })
+      });
+
+      // theme toggle: use data-theme so CSS can adapt text colors reliably
+      themeBtn.addEventListener('click', ()=>{
+        const body = document.body;
+        if (body.dataset.theme === 'light'){
+          body.dataset.theme = 'dark';
+        } else {
+          body.dataset.theme = 'light';
+        }
+      });
+
+      // keyboard shortcuts
+      window.addEventListener('keydown', (e)=>{
+        if (e.code === 'Space'){
+          e.preventDefault();
+          if (running) pause(); else start();
+        }
+        if (e.key === 'r' || e.key === 'R'){
+          reset();
+        }
+        if (e.key === 'a' || e.key === 'A'){
+          applyBtn.click();
+        }
+      });
+
+      // request notification permission once (optional)
+      if (window.Notification && Notification.permission === 'default'){
+        Notification.requestPermission().catch(()=>{});
+      }
+
+      // initialize display
+      updateDisplay();
+
+      // expose a small API to console for devs
+      window._animatedTimer = {
+        start, pause, reset, setTime: (h,m,s)=>{ hoursInput.value=h; minutesInput.value=m; secondsInput.value=s; applyBtn.click(); }
+      };
+
+    })();
+  </script>
+</body>
+</html>
